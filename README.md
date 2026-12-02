@@ -77,6 +77,28 @@ the pages run, such as loading config or connecting a database, goes before `Pip
 
   Pages run only from the list built by scanning `pages/`. A URL is never used as a file path.
 
+## URLs
+
+Never write a page's URL by hand. `Pipe\url()` builds it from the page's file name in `pages/`, without `.php`:
+
+```php
+Pipe\url('index')                                               // /
+Pipe\url('users/[id]/edit', ['id' => 5])                        // /users/5/edit
+Pipe\url('articles/[slug],[id].html', ['slug' => 'hi', 'id' => 42])  // /articles/hi,42.html
+Pipe\url('docs/[...path]', ['path' => 'guide/routing'])         // /docs/guide/routing
+Pipe\url('search', query: ['q' => 'a&b'])                       // /search?q=a%26b
+```
+
+- **Checked.** The URL is read back by the router before it is returned. If it would not reach that exact page with
+  exactly these parameters, `url()` throws `InvalidArgumentException`. That happens when the page was renamed or
+  deleted, a parameter is missing or unknown, or a value cannot survive the trip: empty, `..`, a control
+  character, or a `,` in `[slug],[id]` that the router would split elsewhere. A broken link fails on the first
+  render, not with a 404 for the visitor.
+- **Encoded.** Values are percent-encoded; a `[...catch-all]` keeps its `/`.
+- **Commands too.** `Pipe\run()` names the pages directory even on the command line, so a command can build links
+  for emails: `getenv('APP_URL') . Pipe\url(...)`. `url()` throws `LogicException` before `Pipe\run()` was called.
+- Paths only, from the site root: no domain, no sub-folder installs.
+
 ## Pages
 
 A page is a plain PHP file. Its only variable is `$params`. Echo output, set headers, and use any installed package:

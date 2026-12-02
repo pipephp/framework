@@ -2,6 +2,14 @@
 
 All notable changes to `pipe/framework`.
 
+## v0.3.0 — 2026-12-02
+
+### Added
+- `Pipe\url($page, $params, $query)`: the URL of a page from its file name (`users/[id]` → `/users/5`). Values are percent-encoded, a catch-all keeps its slashes. The URL is read back by the router before it is returned; if it would not reach that page with exactly these parameters, `url()` throws `InvalidArgumentException`.
+
+### Changed
+- `Pipe\run()` remembers its pages directory, also on the command line, for `url()`; the page list and router are built once per request.
+
 ## v0.2.0 — 2026-12-02
 
 ### Added

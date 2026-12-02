@@ -20,6 +20,8 @@ use Throwable;
  */
 function run(string $pages, bool $debug = false): ?bool
 {
+    pages_dir($pages); // for url(), on the command line too
+
     if (PHP_SAPI === 'cli') {
         return null;
     }
@@ -31,11 +33,7 @@ function run(string $pages, bool $debug = false): ?bool
     ob_start(); // nothing leaves before the page finished, so a failure can still become a clean 500
 
     try {
-        $router = new Router();
-        foreach (pages($pages) as $pattern => $file) {
-            $router->any($pattern, $file);
-        }
-        $route = $router->resolve($_SERVER['REQUEST_METHOD'] ?? 'GET', $_SERVER['REQUEST_URI'] ?? '/');
+        $route = router($pages)->resolve($_SERVER['REQUEST_METHOD'] ?? 'GET', $_SERVER['REQUEST_URI'] ?? '/');
 
         if ($route->resolution === Router::FOUND) {
             page($route->handler, $route->args);
@@ -80,6 +78,59 @@ function run(string $pages, bool $debug = false): ?bool
     }
 
     return null;
+}
+
+/**
+ * The URL of a page, from its file name in the pages directory (without .php) and its parameters:
+ *
+ *     Pipe\url('users/[id]/edit', ['id' => 5])                    // /users/5/edit
+ *     Pipe\url('index')                                           // /
+ *     Pipe\url('search', query: ['q' => 'a&b'])                   // /search?q=a%26b
+ *
+ * Values are percent-encoded; a [...catch-all] keeps its slashes. The URL is read back by the router
+ * before it is returned: when it would not lead to this page with exactly these parameters (no such
+ * page, a missing or unknown parameter, a value the router cannot read back), url() throws.
+ *
+ * @param array<string, string|int|float|\Stringable> $params
+ * @param array<string, mixed> $query added with http_build_query()
+ * @throws \LogicException before run() named the pages directory
+ * @throws \InvalidArgumentException when the URL would not lead back to the page
+ */
+function url(string $page, array $params = [], array $query = []): string
+{
+    $dir = pages_dir() ?? throw new \LogicException('Call Pipe\\run($pages) before Pipe\\url().');
+    $file = str_contains($page, "\0") ? false : realpath("$dir/$page.php");
+    if ($file === false) {
+        throw new \InvalidArgumentException("Pipe\\url(): there is no page $page.");
+    }
+
+    $left = $params;
+    $path = preg_replace_callback('~\{(\.\.\.)?([^{}/]*)\}~', function (array $m) use ($page, &$left): string {
+        if (!array_key_exists($m[2], $left)) {
+            throw new \InvalidArgumentException("Pipe\\url('$page') needs the parameter {$m[2]}.");
+        }
+        $value = $left[$m[2]];
+        if (!is_scalar($value) && !$value instanceof \Stringable) {
+            throw new \InvalidArgumentException("Pipe\\url('$page'): the parameter {$m[2]} must be a string or a number.");
+        }
+        unset($left[$m[2]]);
+
+        return $m[1] === '' ? rawurlencode((string) $value) : implode('/', array_map('rawurlencode', explode('/', (string) $value)));
+    }, pattern("$page.php"));
+    if ($left !== []) {
+        throw new \InvalidArgumentException("Pipe\\url('$page') has no parameter " . implode(', ', array_keys($left)) . '.');
+    }
+
+    $route = router($dir)->resolve('GET', $path);
+    $args = $route->args;
+    $expected = array_map(fn ($value) => (string) $value, $params);
+    ksort($args);
+    ksort($expected);
+    if ($route->resolution !== Router::FOUND || $route->handler !== $file || $args !== $expected) {
+        throw new \InvalidArgumentException("Pipe\\url('$page'): $path would not lead back to this page with these parameters.");
+    }
+
+    return $query === [] ? $path : $path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
 }
 
 /**
@@ -185,11 +236,38 @@ function pages(string $dir): array
 
     $pages = [];
     foreach ($files as $name => $file) {
-        $route = preg_replace(['~\.php$~', '~(^|/)index$~', '~\[(\.\.\.)?([^\[\]/]*)\]~'], ['', '', '{$1$2}'], $name);
-        $pages["/$route"] = $file;
+        $pages[pattern($name)] = $file;
     }
 
     return $pages;
+}
+
+/** The pipe/router pattern of a page file name: users/[id].php is /users/{id}. @internal */
+function pattern(string $name): string
+{
+    return '/' . preg_replace(['~\.php$~', '~(^|/)index$~', '~\[(\.\.\.)?([^\[\]/]*)\]~'], ['', '', '{$1$2}'], $name);
+}
+
+/** pipe/router loaded with the pages of $dir, built once per request or command. @internal */
+function router(string $dir): Router
+{
+    static $routers = [];
+    if (!isset($routers[$dir])) {
+        $routers[$dir] = new Router();
+        foreach (pages($dir) as $pattern => $file) {
+            $routers[$dir]->any($pattern, $file);
+        }
+    }
+
+    return $routers[$dir];
+}
+
+/** The pages directory named by run(), for url(). @internal */
+function pages_dir(?string $set = null): ?string
+{
+    static $dir = null;
+
+    return $dir = $set ?? $dir;
 }
 
 /**
