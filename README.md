@@ -1,6 +1,7 @@
 # pipe/framework
 
-A minimal file-based PHP framework. Every PHP file in `pages/` is a URL. That's all it does.
+A minimal file-based PHP framework. Every PHP file in `pages/` is a URL, and every PHP file in `commands/`
+is a command line. That's all it does.
 
 The framework is one file of functions, [src/run.php](src/run.php), and its only dependency is
 [pipe/router](https://github.com/pipephp/router). It sets up no sessions, database, config or
@@ -30,7 +31,7 @@ my-app/
 <?php // public/index.php
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-Pipe\run(dirname(__DIR__) . '/pages');
+return Pipe\run(dirname(__DIR__) . '/pages');
 ```
 
 ```php
@@ -39,7 +40,14 @@ Pipe\run(dirname(__DIR__) . '/pages');
 
 `pages/index.php` above is a complete page.
 
-Expose only `public/` to the web server. Anything you need before the pages run, such as loading config or connecting a database, goes in `public/index.php` before `Pipe\run()`.
+Expose only `public/` to the web server (any name works: `public_html/`, `htdocs/`). Anything you need before
+the pages run, such as loading config or connecting a database, goes before `Pipe\run()`.
+
+- **PHP's built-in server** (`php -S localhost:8000 -t public public/index.php`) sends every request to
+  `index.php`. For a real file in the document root, `Pipe\run()` returns `false`; `return` it, and the server
+  sends the file itself. Apache and nginx serve files before PHP runs.
+- **On the command line** `Pipe\run()` does nothing, so a setup file that ends with it can be shared with
+  scripts and commands.
 
 ## Routing
 
@@ -83,6 +91,36 @@ $user = db()->query('SELECT * FROM users WHERE id = ?', [$params['id']])->first(
 - **Methods.** Every HTTP method reaches the page; check `$_SERVER['REQUEST_METHOD']` or `request()->method()`.
 - **HEAD** requests get the headers without a body.
 - **Escaping.** Output is never escaped for you. Use `htmlspecialchars()`.
+
+## Commands
+
+`Pipe\command($commands, $argv)` runs a command line the way `Pipe\run()` serves a URL, and returns the exit code:
+
+```php
+#!/usr/bin/env php
+<?php // pipe
+require __DIR__ . '/vendor/autoload.php';
+
+exit(Pipe\command(__DIR__ . '/commands', $argv));
+```
+
+| File | Command | `$args` |
+|---|---|---|
+| `commands/hello.php` | `php pipe hello world` | `['world']` |
+| `commands/user/create.php` | `php pipe user:create admin s3cret` | `['admin', 's3cret']` |
+
+```php
+<?php // Greet someone: pipe hello [name]
+
+echo 'Hello, ' . ($args[0] ?? 'world') . "!\n";
+```
+
+- **Listing.** `php pipe` lists every command; a `//` comment on the file's first line is its description.
+- **Failing.** `exit(3)` ends with code 3. An exception goes to stderr and ends with code 1. An unknown command
+  prints the list to stderr and ends with code 1. Cron sees all of these.
+- **Cron.** Paths come from `__DIR__`, so `php /var/www/app/pipe report:daily` works from any directory.
+- **Safety.** Like pages, commands come only from the list built by scanning `commands/`; hidden files and symlinks
+  that lead outside are never commands. A command name is never used as a file path.
 
 ## Errors
 

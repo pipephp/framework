@@ -109,4 +109,16 @@ describe('security', function () {
         [$status, $body] = get('/assets/app.css');
         expect([$status, trim($body)])->toBe([200, 'body { color: red }']);
     });
+
+    it('serves static files from any web root, under the built-in server', function () {
+        [$status, $headers, $body] = http('GET', '/style.css', app: 'site');
+        expect([$status, $headers['content-type'][0], trim($body)])->toBe([200, 'text/css; charset=UTF-8', 'h1 { color: green }']);
+        expect(get('/', 'site'))->toBe([200, 'site home']);
+    });
+
+    it('never hands the router script or files outside the web root to the server', function (string $url) {
+        [$status, $body] = get($url, 'site');
+        expect($status)->toBe(404);
+        expect($body)->not->toContain('<?php')->not->toContain('site home');
+    })->with(['/index.php', '/../pages/index.php', '/%2e%2e/pages/index.php', '/style.css%00.txt']);
 });

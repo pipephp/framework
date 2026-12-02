@@ -2,6 +2,16 @@
 
 All notable changes to `pipe/framework`.
 
+## Unreleased
+
+### Added
+- `Pipe\command($commands, $argv)`: runs `commands/<name>.php` (`user:create` is `commands/user/create.php`) with `$args`, lists the commands with their first-line `//` descriptions, and returns the exit code (1 for an unknown command or an exception, on stderr).
+- `Pipe\commands($dir)`: the command table of a commands directory.
+- `Pipe\run()` under PHP's built-in server returns `false` for a real file in the document root (found through `DOCUMENT_ROOT`, so any web root name works); `return` it from `index.php` to serve the file.
+
+### Changed
+- `Pipe\run()` does nothing on the command line (returns `null`), so a setup file ending with it can be shared with commands and scripts. Its return type is `?bool` (was `void`).
+
 ## v0.1.0 — 2026-12-02
 
 ### Added
