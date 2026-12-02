@@ -2,7 +2,7 @@
 
 All notable changes to `pipe/framework`.
 
-## Unreleased
+## v0.2.0 — 2026-12-02
 
 ### Added
 - `Pipe\command($commands, $argv)`: runs `commands/<name>.php` (`user:create` is `commands/user/create.php`) with `$args`, lists the commands with their first-line `//` descriptions, and returns the exit code (1 for an unknown command or an exception, on stderr).
