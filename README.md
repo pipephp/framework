@@ -1,0 +1,99 @@
+# pipe/framework
+
+A minimal file-based PHP framework. Every PHP file in `pages/` is a URL. That's all it does.
+
+The framework is one file of functions, [src/run.php](src/run.php), and its only dependency is
+[pipe/router](https://github.com/pipephp/router). It sets up no sessions, database, config or
+request/response objects. Install what a project needs and use it in your pages:
+
+| Package | Gives you |
+|---|---|
+| [pipe/request](https://github.com/pipephp/request) | `request()->get('q')`, `->post()`, `->json()`, `->header()` |
+| [pipe/response](https://github.com/pipephp/response) | `response()->json([...])->send()`, `->redirect('/login')->send()` |
+| [pipe/config](https://github.com/pipephp/config) | `Pipe\config('app.name')` and PHP config files |
+| [pipe/session](https://github.com/pipephp/session) | lazy, secure sessions |
+| [pipe/sql](https://github.com/pipephp/sql) | lazy PDO access |
+| [pipe/view](https://github.com/pipephp/view) | PHP templates and layouts |
+
+Requires PHP 8.2 or newer.
+
+## Quick start
+
+```text
+my-app/
+├── public/index.php      the web server's document root
+├── pages/index.php       → /
+└── composer.json
+```
+
+```php
+<?php // public/index.php
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+Pipe\run(dirname(__DIR__) . '/pages');
+```
+
+```php
+<h1>Hello PipePHP!</h1>
+```
+
+`pages/index.php` above is a complete page.
+
+Expose only `public/` to the web server. Anything you need before the pages run, such as loading config or connecting a database, goes in `public/index.php` before `Pipe\run()`.
+
+## Routing
+
+| File | URL | `$params` |
+|---|---|---|
+| `pages/index.php` | `/` | |
+| `pages/about.php` | `/about` (and `/about/`) | |
+| `pages/users/index.php` | `/users` | |
+| `pages/users/[id].php` | `/users/123` | `id => "123"` |
+| `pages/users/[id]/edit.php` | `/users/123/edit` | `id => "123"` |
+| `pages/articles/[slug],[id].html.php` | `/articles/hello-world,123.html` | `slug => "hello-world", id => "123"` |
+| `pages/feed.xml.php` | `/feed.xml` | |
+| `pages/docs/[...path].php` | `/docs/a/b/c` | `path => "a/b/c"` |
+
+- **Legacy URLs** work as they are. `pages/folder/[article].html.php` answers
+  `/folder/article-title,234,53453,sort,443.html?dir=2`. The query string never affects routing.
+- **Precedence:** static pages beat `[param]` pages, which beat `[...catch-all]` pages. pipe/router decides the details, the same way every time.
+  If `users.php` and `users/index.php` both exist, `users/index.php` wins.
+- **Matching** is case-sensitive. Each URL segment is decoded once.
+  - URLs with `..` segments, an encoded `/` or `\`, or control characters such as NUL are 404.
+  - A parameter can never contain a path separator.
+- **Never pages:**
+  - `pages/404.php` and `pages/500.php`
+  - hidden files
+  - non-PHP files
+  - symlinks that lead outside `pages/`
+
+  Pages run only from the list built by scanning `pages/`. A URL is never used as a file path.
+
+## Pages
+
+A page is a plain PHP file. Its only variable is `$params`. Echo output, set headers, and use any installed package:
+
+```php
+<?php // pages/users/[id].php
+$user = db()->query('SELECT * FROM users WHERE id = ?', [$params['id']])->first(); // your own helper
+?>
+<h1><?= htmlspecialchars($user->name) ?></h1>
+```
+
+- **Methods.** Every HTTP method reaches the page; check `$_SERVER['REQUEST_METHOD']` or `request()->method()`.
+- **HEAD** requests get the headers without a body.
+- **Escaping.** Output is never escaped for you. Use `htmlspecialchars()`.
+
+## Errors
+
+- **404:** `pages/404.php` if it exists, otherwise `<h1>404 Not Found</h1>`, with status 404. The page can set another status.
+- **500:** when a page throws, including PHP errors:
+  1. The error goes to PHP's error log.
+  2. The page's output and headers are discarded.
+  3. `pages/500.php` runs if it exists; otherwise `<h1>500 Internal Server Error</h1>` is shown.
+
+  `Pipe\run($pages, debug: true)` shows the exception and stack trace instead. Never use that in production.
+
+## Tests
+
+`vendor/bin/pest` runs the fixture apps in `tests/fixtures` on PHP's built-in server. From the PipePHP workspace, run `./dev test framework`.

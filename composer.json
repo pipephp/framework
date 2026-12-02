@@ -1,0 +1,51 @@
+{
+  "name": "pipe/framework",
+  "description": "Minimal file-based PHP framework: PHP files in pages/ are the routes",
+  "keywords": [
+    "php",
+    "framework",
+    "file-based routing",
+    "microframework"
+  ],
+  "homepage": "https://github.com/pipephp/framework",
+  "type": "library",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Unamata Sanatarai",
+      "email": "unamatasanatarai@gmail.com",
+      "homepage": "https://github.com/unamatasanatarai",
+      "role": "c.e.o."
+    }
+  ],
+  "require": {
+    "php": ">=8.2",
+    "pipe/router": "^0.2.1"
+  },
+  "require-dev": {
+    "pestphp/pest": "^3.0",
+    "pipe/request": "^0.1",
+    "pipe/response": "^0.2"
+  },
+  "suggest": {
+    "pipe/request": "request() helper for query, form, JSON and header access",
+    "pipe/response": "response() helper to build and send responses",
+    "pipe/config": "config() helper and PHP config files",
+    "pipe/session": "lazy, secure PHP sessions",
+    "pipe/sql": "lazy PDO database access",
+    "pipe/view": "PHP templates and layouts"
+  },
+  "autoload": {
+    "files": [
+      "src/run.php"
+    ]
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  },
+  "scripts": {
+    "test": "./vendor/bin/pest"
+  }
+}
