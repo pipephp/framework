@@ -2,7 +2,7 @@
 
 All notable changes to `pipe/framework`.
 
-## Unreleased
+## v0.1.0 — 2026-12-02
 
 ### Added
 - `Pipe\run($pages, $debug)`: file-based routing through pipe/router (`[param]`, several parameters per name, literal suffixes such as `.html`, `[...catch-all]`), optional `pages/404.php` and `pages/500.php`, debug output.
